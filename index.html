@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<title>SalutMots</title>
+
+<style>
+
+body{
+font-family:Arial,sans-serif;
+text-align:center;
+background:#faf8ff;
+}
+
+#setup{
+margin:20px;
+}
+
+#game{
+display:none;
+}
+
+#rosco{
+width:600px;
+height:600px;
+position:relative;
+margin:auto;
+}
+
+.letter{
+position:absolute;
+width:45px;
+height:45px;
+border-radius:50%;
+background:#d8c3ff;
+display:flex;
+align-items:center;
+justify-content:center;
+font-weight:bold;
+}
+
+.active{
+border:4px solid #000;
+}
+
+.correct{
+background:#2ecc71 !important;
+color:white;
+}
+
+.incorrect{
+background:#e74c3c !important;
+color:white;
+}
+
+button{
+padding:10px 20px;
+margin:5px;
+font-size:16px;
+}
+
+#question{
+font-size:24px;
+margin:20px;
+font-weight:bold;
+}
+
+#score{
+font-size:18px;
+margin:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>🌍 SalutMots</h1>
+
+<div id="setup">
+
+Equip A:
+<input id="teamA" value="Equip A">
+
+Equip B:
+<input id="teamB" value="Equip B">
+
+Temps (min):
+<input id="minutes" value="25" size="4">
+
+<select id="mode">
+<option value="turns">Per torns</option>
+<option value="alternate">Alternat</option>
+</select>
+
+<button onclick="startGame()">Començar</button>
+
+</div>
+
+<div id="game">
+
+<h2 id="teamTitle"></h2>
+
+<div id="timer"></div>
+
+<div id="rosco"></div>
+
+<div id="question"></div>
+
+<div>
+
+<button onclick="answer('correct')">✔ Correcte</button>
+
+<button onclick="answer('incorrect')">✖ Incorrecte</button>
+
+<button onclick="answer('pass')">⏭ Passa</button>
+
+</div>
+
+<div id="score"></div>
+
+</div>
+
+<script>
+
+const letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+const teams=[
+{
+name:"",
+correct:0,
+wrong:0,
+pending:[],
+status:Array(26).fill("pending"),
+index:0
+},
+{
+name:"",
+correct:0,
+wrong:0,
+pending:[],
+status:Array(26).fill("pending"),
+index:0
+}
+];
+
+let currentTeam=0;
+let round=1;
+let mode="turns";
+let timer;
+let seconds;
+
+const questions={};
+
+letters.forEach(l=>{
+questions[l]="Pregunta de la lletra "+l;
+});
+
+function startGame(){
+
+teams[0].name=document.getElementById('teamA').value;
+teams[1].name=document.getElementById('teamB').value;
+
+mode=document.getElementById('mode').value;
+
+seconds=parseInt(document.getElementById('minutes').value)*60;
+
+document.getElementById('setup').style.display="none";
+document.getElementById('game').style.display="block";
+
+createRosco();
+updateDisplay();
+
+timer=setInterval(updateTimer,1000);
+
+}
+
+function updateTimer(){
+
+seconds--;
+
+const m=Math.floor(seconds/60);
+const s=seconds%60;
+
+document.getElementById('timer').innerHTML=
+m.toString().padStart(2,'0')+":"+
+s.toString().padStart(2,'0');
+
+if(seconds<=0){
+endGame();
+}
+
+}
+
+function createRosco(){
+
+const rosco=document.getElementById('rosco');
+
+rosco.innerHTML="";
+
+letters.forEach((l,i)=>{
+
+const angle=((360/26)*i-90)*Math.PI/180;
+
+const x=300+250*Math.cos(angle)-22;
+const y=300+250*Math.sin(angle)-22;
+
+const div=document.createElement("div");
+
+div.className="letter";
+
+div.id="letter"+i;
+
+div.style.left=x+"px";
+div.style.top=y+"px";
+
+div.innerHTML=l;
+
+rosco.appendChild(div);
+
+});
+
+}
+
+function updateDisplay(){
+
+let team=teams[currentTeam];
+
+document.getElementById('teamTitle').innerHTML=
+team.name+" - Volta "+round;
+
+document.getElementById('question').innerHTML=
+questions[letters[team.index]];
+
+document.querySelectorAll('.letter')
+.forEach(x=>x.classList.remove('active'));
+
+document.getElementById("letter"+team.index)
+.classList.add('active');
+
+paintRosco();
+
+document.getElementById('score').innerHTML=
+team.name+
+" ✅ "+team.correct+
+" ❌ "+team.wrong;
+
+}
+
+function paintRosco(){
+
+teams[currentTeam].status.forEach((s,i)=>{
+
+let el=document.getElementById("letter"+i);
+
+el.classList.remove("correct","incorrect");
+
+if(s=="correct") el.classList.add("correct");
+if(s=="incorrect") el.classList.add("incorrect");
+
+});
+
+}
+
+function answer(type){
+
+let team=teams[currentTeam];
+
+if(type=="correct"){
+team.status[team.index]="correct";
+team.correct++;
+}
+
+if(type=="incorrect"){
+team.status[team.index]="incorrect";
+team.wrong++;
+}
+
+if(type=="pass"){
+team.pending.push(team.index);
+}
+
+nextQuestion();
+
+}
+
+function nextQuestion(){
+
+let team=teams[currentTeam];
+
+team.index++;
+
+while(
+team.index<26 &&
+team.status[team.index]!="pending"
+){
+team.index++;
+}
+
+if(team.index>=26){
+
+if(round==1){
+
+team.index=0;
+
+if(mode=="alternate"){
+switchTeam();
+return;
+}
+
+if(currentTeam==0){
+currentTeam=1;
+teams[1].index=0;
+}
+else{
+startSecondRound();
+}
+}
+else{
+checkFinish();
+return;
+}
+
+}
+
+if(mode=="alternate"){
+switchTeam();
+return;
+}
+
+updateDisplay();
+
+}
+
+function switchTeam(){
+
+currentTeam=currentTeam==0?1:0;
+
+updateDisplay();
+
+}
+
+function startSecondRound(){
+
+round=2;
+
+teams.forEach(t=>{
+
+let next=t.pending.find(i=>
+t.status[i]=="pending"
+);
+
+t.index=next ?? 0;
+
+});
+
+currentTeam=0;
+
+updateDisplay();
+
+}
+
+function checkFinish(){
+
+let remain=false;
+
+teams.forEach(t=>{
+if(
+t.status.includes("pending")
+){
+remain=true;
+}
+});
+
+if(!remain){
+endGame();
+}
+else{
+switchTeam();
+}
+}
+
+function endGame(){
+
+clearInterval(timer);
+
+let winner=
+teams[0].correct>teams[1].correct
+? teams[0].name
+: teams[1].correct>teams[0].correct
+? teams[1].name
+: "Empat";
+
+alert(
+
+"RESULTATS\n\n"+
+
+teams[0].name+
+"\n✅ "+teams[0].correct+
+"\n❌ "+teams[0].wrong+
+
+"\n\n"+
+
+teams[1].name+
+"\n✅ "+teams[1].correct+
+"\n❌ "+teams[1].wrong+
+
+"\n\n🏆 "+winner
+
+);
+
+}
+
+</script>
+
+</body>
+</html>
